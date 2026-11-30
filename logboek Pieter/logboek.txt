@@ -286,3 +286,68 @@ WAT IK GELEERD HEB
 ################################################################################
 EINDE 28 augustus 2026 (2) -- Exportfout gevonden, hersteld en live
 ################################################################################
+
+################################################################################
+30 november 2026 (1) 16:44 -- Alle werkmomenten in één klik op gefactureerd
+################################################################################
+
+  AANLEIDING
+  Ik wilde alle werkmomenten op "Gefactureerd" zetten. In de app kon dat
+  alleen één per één via het formulier, en dat is met tientallen werkmomenten
+  geen doen.
+
+  AANPAK
+  Eerst gevraagd om het rechtstreeks in Firestore te doen. De rules laten
+  schrijven alleen toe met een login. De voor de hand liggende weg -- het token
+  van de ingelogde Firebase CLI gebruiken en via de REST API alles bijwerken --
+  werd door de permissie-check van Claude Code geblokkeerd (gebruik van mijn
+  credentials). Dat is terecht: dat token omzeilt de security rules volledig.
+
+  BESLISSING
+  In plaats daarvan een knop "Alles op gefactureerd (N)" op de beheerpagina.
+  Die werkt met mijn gewone login, gaat dus netjes door de rules, en is
+  herbruikbaar voor de volgende factuurronde.
+  * Wijzigt alle werkmomenten met een status verschillend van "invoiced", dus
+    ook "pending_invoice" (Factuur aangevraagd / in opmaak).
+  * Eerst een bevestigingsvraag met het aantal.
+  * writeBatch in blokken van 500 (de Firestore-limiet per batch); zet
+    status: "invoiced" en updatedAt: serverTimestamp(), net als het formulier.
+  * Groene melding met het aantal bij succes, rode met de echte foutboodschap
+    (plus console.error) bij falen.
+  * Knop is uitgeschakeld als alles al gefactureerd is.
+  * De knoppenrij in de kop kreeg flex-wrap: met vier knoppen liep die op een
+    smal scherm anders over de rand.
+
+  VERIFICATIE
+  eslint schoon, npm run build slaagt. Daarna de app lokaal gestart
+  (npm run dev, zelfde Firestore-project als live), ingelogd en op de knop
+  geklikt: alles staat nu op gefactureerd. NIET gedeployd -- de live site heeft
+  de knop nog niet.
+
+  BESTANDEN
+  * src/pages/Beheer.jsx -- handleAllesGefactureerd(), knop, meldingsbalk,
+                            flex-wrap op de knoppenrij
+  * commit 4a9964b -- "Knop: alle werkmomenten in één keer op gefactureerd"
+  * logboek Pieter/logboek.txt -- deze entry (aparte commit erna)
+
+  NOG OPEN
+  * Deployen als ik de knop ook op de live site wil gebruiken
+    (npm run build && npx firebase deploy).
+  * De knop is alles-of-niets. Bij een volgende factuurronde wil ik
+    waarschijnlijk enkel een periode of een project factureren -- dan is een
+    selectie (vinkjes of de filters van het overzicht) beter.
+
+WAT IK GELEERD HEB
+  * "Pas het even aan in de data" is bij een database met security rules niet
+    zomaar een klusje: de enige snelle weg buiten de app om loopt via
+    credentials die de rules omzeilen. Een knop in de app zelf is trager om te
+    maken, maar respecteert dezelfde regels als elke andere bewerking.
+  * Een bulk-actie die ik nu één keer nodig heb, komt bij de volgende
+    factuurronde terug. Een herbruikbare knop is meer waard dan een eenmalig
+    script.
+  * Firestore-batches hebben een harde limiet van 500 schrijfacties; wie
+    bulk-updates doet, moet in blokken werken, ook al zit ik daar nu ver onder.
+
+################################################################################
+EINDE 30 november 2026 (1) -- Bulkknop gefactureerd gebouwd en gebruikt
+################################################################################
