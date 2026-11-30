@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, orderBy, query, deleteDoc, doc } from "firebase/firestore";
+import { collection, onSnapshot, orderBy, query, deleteDoc, doc, writeBatch, serverTimestamp } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 import { db, auth } from "../firebase/config";
 import { useAuth } from "../context/AuthContext";
@@ -32,6 +32,8 @@ export default function Beheer() {
   const [editLog, setEditLog] = useState(null);
   const [exportBezig, setExportBezig] = useState(false);
   const [exportFout, setExportFout] = useState("");
+  const [factureerBezig, setFactureerBezig] = useState(false);
+  const [factureerMelding, setFactureerMelding] = useState(null);
 
   useEffect(() => {
     if (user === null) navigate("/login");
@@ -86,6 +88,37 @@ export default function Beheer() {
     }
   }
 
+  async function handleAllesGefactureerd() {
+    setFactureerMelding(null);
+    const teWijzigen = logs.filter((l) => l.status !== "invoiced");
+    if (teWijzigen.length === 0) return;
+    if (!window.confirm(
+      `${teWijzigen.length} werkmoment(en) op "Gefactureerd" zetten?\n\n` +
+      "Dit geldt voor alle werkmomenten die nog niet gefactureerd zijn."
+    )) return;
+
+    setFactureerBezig(true);
+    try {
+      // Firestore staat max. 500 schrijfacties per batch toe.
+      for (let i = 0; i < teWijzigen.length; i += 500) {
+        const batch = writeBatch(db);
+        for (const log of teWijzigen.slice(i, i + 500)) {
+          batch.update(doc(db, "workLogs", log.id), {
+            status: "invoiced",
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+      setFactureerMelding({ ok: true, tekst: `${teWijzigen.length} werkmoment(en) op "Gefactureerd" gezet.` });
+    } catch (fout) {
+      console.error("Bulk-factureren mislukt:", fout);
+      setFactureerMelding({ ok: false, tekst: `Bijwerken mislukt: ${fout?.message || fout}` });
+    } finally {
+      setFactureerBezig(false);
+    }
+  }
+
   async function handleUitloggen() {
     await signOut(auth);
     navigate("/");
@@ -102,7 +135,7 @@ export default function Beheer() {
           <h1 className="text-2xl font-bold text-gray-800">Beheer</h1>
           <p className="text-sm text-gray-500">Ingelogd als {user.email}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button onClick={handleNieuw}
             className="bg-blue-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-blue-700 text-sm">
             + Nieuw werkmoment
@@ -111,6 +144,14 @@ export default function Beheer() {
             title="Exporteer alle werkmomenten naar een Excel-bestand"
             className="bg-green-600 text-white px-4 py-2 rounded-lg font-medium hover:bg-green-700 disabled:opacity-50 disabled:hover:bg-green-600 text-sm">
             {exportBezig ? "Exporteren..." : `Excel-export (${logs.length})`}
+          </button>
+          <button onClick={handleAllesGefactureerd}
+            disabled={factureerBezig || loading || logs.every((l) => l.status === "invoiced")}
+            title="Zet alle werkmomenten die nog niet gefactureerd zijn in één keer op Gefactureerd"
+            className="bg-emerald-700 text-white px-4 py-2 rounded-lg font-medium hover:bg-emerald-800 disabled:opacity-50 disabled:hover:bg-emerald-700 text-sm">
+            {factureerBezig
+              ? "Bijwerken..."
+              : `Alles op gefactureerd (${logs.filter((l) => l.status !== "invoiced").length})`}
           </button>
           <button onClick={handleUitloggen}
             className="bg-gray-100 text-gray-700 px-4 py-2 rounded-lg font-medium hover:bg-gray-200 text-sm">
@@ -122,6 +163,14 @@ export default function Beheer() {
       {exportFout && (
         <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3 mb-4">
           {exportFout}
+        </div>
+      )}
+
+      {factureerMelding && (
+        <div className={`border text-sm rounded-lg px-4 py-3 mb-4 ${factureerMelding.ok
+          ? "bg-green-50 border-green-200 text-green-700"
+          : "bg-red-50 border-red-200 text-red-700"}`}>
+          {factureerMelding.tekst}
         </div>
       )}
 
