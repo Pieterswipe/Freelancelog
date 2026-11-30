@@ -351,3 +351,38 @@ WAT IK GELEERD HEB
 ################################################################################
 EINDE 30 november 2026 (1) -- Bulkknop gefactureerd gebouwd en gebruikt
 ################################################################################
+
+################################################################################
+30 november 2026 (2) 17:38 -- Bulkknop gefactureerd live gezet
+################################################################################
+
+  AANLEIDING
+  De knop "Alles op gefactureerd" uit entry (1) stond alleen lokaal. Ik wil
+  hem ook op de live site kunnen gebruiken.
+
+  AANPAK
+  npm run build, daarna "firebase deploy --only hosting". Bewust alleen
+  hosting: de Firestore-rules zijn niet gewijzigd, dus die hoefden niet mee.
+
+  VERIFICATIE
+  Deploy complete op https://freelance-ldp-group.web.app. De live index.html
+  verwijst naar de bundel index-u08mh6Tj.js, en die bundel bevat de teksten
+  "Alles op gefactureerd" en "Bijwerken mislukt" -- de nieuwe code staat dus
+  echt online, niet een gecachete oude versie.
+
+  BESTANDEN
+  * geen codewijzigingen; gedeployde code is commit 4a9964b
+  * logboek Pieter/logboek.txt -- deze entry
+
+  NOG OPEN
+  * Selectieve facturatie (per periode of project) in plaats van
+    alles-of-niets, zie entry (1).
+
+WAT IK GELEERD HEB
+  * "Deploy complete" zegt dat de upload lukte, niet dat de juiste code online
+    staat. Bundelnaam van de live pagina ophalen en daarin naar een tekst uit
+    de nieuwe code zoeken is een controle van tien seconden.
+
+################################################################################
+EINDE 30 november 2026 (2) -- Bulkknop staat live
+################################################################################
